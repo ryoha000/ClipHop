@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/ClipHop/ClipHop.csproj" />
+    <None Update="Samples/coast.jpg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

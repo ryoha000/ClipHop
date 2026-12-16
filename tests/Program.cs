@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,6 +11,16 @@ internal static class Program
     public static int Main(string[] args)
     {
         var app = new Application();
+        if (args is ["--screenshots", var directory])
+        {
+            Screenshots.Write(directory);
+            return 0;
+        }
+        if (args is ["--preview", var path])
+        {
+            Screenshots.Write(path, single: true);
+            return 0;
+        }
         if (args.Contains("--history"))
         {
             app.Startup += async (_, _) =>
@@ -118,15 +127,6 @@ internal static class Program
             picker.Close();
         }
 
-        if (args is ["--preview", var path])
-        {
-            var image = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
-            image.Render(view);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
-            using var file = File.Create(path);
-            encoder.Save(file);
-        }
         Console.WriteLine("All checks passed.");
         return 0;
     }
@@ -149,7 +149,7 @@ internal static class Program
         return new DrawingImage(art);
     }
 
-    private static DrawingImage Portrait()
+    internal static DrawingImage Portrait()
     {
         var art = new DrawingGroup();
         using (var g = art.Open())
