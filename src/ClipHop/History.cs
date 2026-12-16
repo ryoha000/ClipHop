@@ -80,6 +80,7 @@ internal static class History
         using var stream = await (await data.GetBitmapAsync()).OpenReadAsync();
         var decoder = await BitmapDecoder.CreateAsync(stream);
         var scale = Math.Min(1.0, (double)maxPixels / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
+        scale = Math.Min(scale, Math.Sqrt(10_000_000d / decoder.PixelWidth / decoder.PixelHeight));
         var transform = new BitmapTransform
         {
             ScaledWidth = Math.Max(1, (uint)(decoder.PixelWidth * scale)),

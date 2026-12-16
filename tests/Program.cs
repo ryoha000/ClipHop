@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Input;
+using System.Windows.Threading;
 using ClipHop;
 
 internal static class Program
@@ -17,6 +19,23 @@ internal static class Program
                 var (items, message) = await History.ReadAsync();
                 Console.WriteLine($"Entries={items.Count}, images={items.Count(i => i.Thumbnail != null)}, " +
                     $"sorted={items.SequenceEqual(items.OrderByDescending(i => i.Timestamp))} {message}");
+                var test = new Picker(default, preview: true);
+                test.Present(items, message);
+                foreach (var image in items.Where(i => i.Thumbnail != null))
+                {
+                    test.Items.SelectedItem = image;
+                    await test.PreviewReady;
+                    Check(test.PreviewImage.Source != image.Thumbnail, "Decoded full preview");
+                }
+                if (items.Any(i => i.Thumbnail != null) && items.Any(i => i.Thumbnail == null))
+                {
+                    test.Items.SelectedItem = items.First(i => i.Thumbnail != null);
+                    var stale = test.PreviewReady;
+                    test.Items.SelectedItem = items.First(i => i.Thumbnail == null);
+                    await Task.WhenAll(stale, test.PreviewReady);
+                    Check(test.PreviewImage.Source == null, "No stale preview after rapid navigation");
+                }
+                Console.WriteLine("History preview checks passed.");
                 app.Shutdown();
             };
             return app.Run();
@@ -39,6 +58,7 @@ internal static class Program
             new("画像", "1280 × 720 px", now.AddSeconds(-26), Landscape()),
             Entry.Text("https://github.com/ryoha000/ClipHop", now.AddMinutes(-3)),
             Entry.Text("dotnet build ClipHop.slnx -c Release", now.AddMinutes(-12)),
+            new("画像", "720 × 1280 px", now.AddMinutes(-17), Portrait()),
             Entry.Text("リリース前の確認項目\n・キーボード操作\n・画像の貼り付け\n・複数のモニターを接続した場合の表示位置", now.AddMinutes(-23)),
             Entry.Text("design-notes.md", now.AddMinutes(-50))
         ];
@@ -48,16 +68,58 @@ internal static class Program
         Check(picker.Items.SelectedIndex == 0, "Top boundary");
         picker.Move(20);
         Check(picker.Items.SelectedIndex == samples.Count - 1, "Bottom boundary");
-        picker.Move(-4);
+        picker.Move(2 - samples.Count);
         Check(picker.Items.SelectedIndex == 1, "Previous item");
+        Check(picker.PreviewImage.Source == samples[1].Thumbnail, "Automatic preview");
+        var view = picker.PanelRoot;
+        var size = new Size(picker.Width, picker.Height);
+        view.Measure(size);
+        view.Arrange(new Rect(size));
+        view.UpdateLayout();
+        Check(picker.PreviewImage.ActualWidth > 600, "Large preview beside list");
+        picker.SetZoom(20, new Point(100, 100));
+        Check(picker.ZoomScale.ScaleX == 12 && picker.PanOffset.X > 0, "Cursor zoom and limit");
+        picker.Move(1);
+        Check(picker.PreviewImage.Source == null && picker.PreviewText.Text == samples[2].Title, "Preview follows selection");
+        Check(picker.ZoomScale.ScaleX == 1 && picker.PanOffset.X == 0, "Reset zoom on navigation");
+        picker.Move(-1);
+        picker.ToggleExpanded();
+        view.UpdateLayout();
+        Check(picker.ListColumn.Width.Value == 0, "List hidden when expanded");
+        picker.ToggleExpanded();
+        view.UpdateLayout();
+        Check(picker.Items.SelectedIndex == 1 && picker.ListColumn.Width.Value > 0, "Selection preserved");
+
+        if (args is ["--window"])
+        {
+            picker.ShowActivated = false;
+            picker.Opacity = 0;
+            picker.Show();
+            picker.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var source = PresentationSource.FromVisual(picker)!;
+            void Press(Key key)
+            {
+                picker.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                picker.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            var initial = picker.ActualWidth;
+            Press(Key.Space);
+            Check(picker.ActualWidth > initial && picker.ImageHost.ActualWidth > initial, "Window expands");
+            Press(Key.Add);
+            Check(picker.ZoomScale.ScaleX > 1, "Keyboard zoom");
+            Press(Key.D0);
+            Check(picker.ZoomScale.ScaleX == 1, "Keyboard reset");
+            Press(Key.S);
+            Check(picker.Items.SelectedIndex == 2, "Navigation while expanded");
+            Press(Key.W);
+            Press(Key.Escape);
+            Check(Math.Abs(picker.ActualWidth - initial) < 2 && picker.Items.SelectedIndex == 1, "Restore original bounds");
+            picker.Close();
+        }
 
         if (args is ["--preview", var path])
         {
-            var view = picker.PanelRoot;
-            var size = new Size(picker.Width, picker.Height);
-            view.Measure(size);
-            view.Arrange(new Rect(size));
-            view.UpdateLayout();
             var image = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
             image.Render(view);
             var encoder = new PngBitmapEncoder();
@@ -83,6 +145,19 @@ internal static class Program
             g.DrawEllipse(Brushes.LemonChiffon, null, new Point(88, 28), 14, 14);
             g.DrawGeometry(Brushes.DarkSlateBlue, null, Geometry.Parse("M0 53 L34 25 L78 59 L111 32 L128 43 V72 H0 Z"));
             g.DrawGeometry(Brushes.MidnightBlue, null, Geometry.Parse("M0 64 L39 46 L68 62 L107 49 L128 55 V72 H0 Z"));
+        }
+        return new DrawingImage(art);
+    }
+
+    private static DrawingImage Portrait()
+    {
+        var art = new DrawingGroup();
+        using (var g = art.Open())
+        {
+            g.DrawRectangle(new LinearGradientBrush(Colors.Teal, Colors.LightCyan, 90), null, new Rect(0, 0, 72, 128));
+            g.DrawEllipse(Brushes.Ivory, null, new Point(24, 35), 12, 12);
+            g.DrawGeometry(Brushes.DarkSlateGray, null, Geometry.Parse("M0 110 L52 41 L72 70 V128 H0 Z"));
+            g.DrawGeometry(Brushes.MidnightBlue, null, Geometry.Parse("M0 78 L72 114 V128 H0 Z"));
         }
         return new DrawingImage(art);
     }

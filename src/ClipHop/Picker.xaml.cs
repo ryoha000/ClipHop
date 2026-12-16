@@ -12,7 +12,7 @@ public partial class Picker : Window
     private readonly PasteTarget _target;
     private bool _busy;
     private bool _active;
-    private int _maxRows = 6;
+    private int PageRows => Math.Max(1, (int)((ActualHeight - 131) / 74));
 
     internal Picker(PasteTarget target, bool preview = false)
     {
@@ -39,11 +39,12 @@ public partial class Picker : Window
 
     internal void Present(List<Entry> entries, string message)
     {
+        if (_expanded) ToggleExpanded();
         Items.ItemsSource = entries;
-        HidePreview();
         Count.Text = entries.Count == 0 ? "" : $"{entries.Count} 件";
         Message.Text = message;
         if (entries.Count > 0) Items.SelectedIndex = 0;
+        else PreviewPane.Visibility = Visibility.Collapsed;
     }
 
     internal void Move(int offset)
@@ -51,55 +52,140 @@ public partial class Picker : Window
         if (Items.Items.Count == 0) return;
         Items.SelectedIndex = Math.Clamp(Items.SelectedIndex + offset, 0, Items.Items.Count - 1);
         Items.ScrollIntoView(Items.SelectedItem);
-        if (PreviewPane.IsVisible) ShowPreview();
     }
 
-    private void HidePreview()
+    private int _selection;
+    internal Task PreviewReady { get; private set; } = Task.CompletedTask;
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        PreviewPane.Visibility = Visibility.Collapsed;
-        PreviewHint.Text = "プレビュー";
-        PreviewImage.Source = null;
-        PreviewText.Text = "";
-        Height = 129 + 66 * Math.Clamp(Items.Items.Count, 2, _maxRows);
+        ++_selection;
+        if (Items.SelectedItem is Entry entry)
+            PreviewReady = LoadPreviewAsync(entry, _selection);
     }
 
-    private async void ShowPreview()
+    private async Task LoadPreviewAsync(Entry entry, int selection)
     {
-        if (Items.SelectedItem is not Entry entry || entry.Item == null) return;
-        Height = 129 + 66 * _maxRows;
         PreviewPane.Visibility = Visibility.Visible;
-        PreviewHint.Text = "一覧に戻る";
-        PreviewInfo.Text = $"{Items.SelectedIndex + 1} / {Items.Items.Count}　　{entry.Detail}　　{entry.Time}";
+        PreviewInfo.Text = $"{Items.SelectedIndex + 1} / {Items.Items.Count}　  {entry.Detail}　  {entry.Time}";
         PreviewScroll.ScrollToTop();
         PreviewText.Text = "";
         PreviewImage.Source = entry.Thumbnail;
+        ResetZoom();
+        ShowImage(entry.Thumbnail != null);
+        if (entry.Item == null)
+        {
+            if (entry.Thumbnail == null) PreviewText.Text = entry.Title;
+            return;
+        }
+
         try
         {
             var data = entry.Item.Content;
             if (data.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Bitmap))
             {
-                var image = await History.ImageAsync(entry.Item, 1440);
-                if (StillSelected()) PreviewImage.Source = image.Thumbnail;
+                // Skip costly decodes for rows passed over during a key repeat.
+                await Task.Delay(45);
+                if (selection != _selection) return;
+                var image = await History.ImageAsync(entry.Item, 4096);
+                if (selection != _selection) return;
+                PreviewImage.Source = image.Thumbnail;
+                ShowImage(true);
             }
             else if (data.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
             {
                 var text = await data.GetTextAsync();
-                if (StillSelected())
+                if (selection == _selection)
                     PreviewText.Text = text.Length <= 32000 ? text : text[..32000] + "\n…（プレビューはここまで）";
             }
             else PreviewText.Text = "この形式はプレビューできません";
         }
         catch (Exception)
         {
-            if (StillSelected() && PreviewImage.Source == null) PreviewText.Text = "プレビューを読み込めませんでした";
+            if (selection == _selection && PreviewImage.Source == null)
+                PreviewText.Text = "プレビューを読み込めませんでした";
         }
+    }
 
-        bool StillSelected() => PreviewPane.IsVisible && ReferenceEquals(Items.SelectedItem, entry);
+    private void ShowImage(bool image)
+    {
+        PreviewScroll.Visibility = image ? Visibility.Collapsed : Visibility.Visible;
+        ImageHost.Visibility = image ? Visibility.Visible : Visibility.Collapsed;
+        ZoomKeys.Visibility = image && Width >= 850 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool _expanded;
+    private RectPx _normalBounds;
+
+    private void OnExpand(object sender, RoutedEventArgs e) => ToggleExpanded();
+
+    internal void ToggleExpanded()
+    {
+        if (!_expanded && Items.SelectedItem == null) return;
+        _expanded = !_expanded;
+        ListColumn.Width = _expanded ? new GridLength(0) : new GridLength(37, GridUnitType.Star);
+        Items.Visibility = _expanded ? Visibility.Hidden : Visibility.Visible;
+        if (_expanded) PreviewPane.Focus();
+        PreviewHint.Text = _expanded ? "一覧に戻る" : "拡大表示";
+        EscapeHint.Text = _expanded ? "戻る" : "閉じる";
+        ResetZoom();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != 0)
+        {
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (_expanded && GetWindowRect(hwnd, out _normalBounds)
+                && GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info))
+            {
+                var work = info.Work;
+                var x = (work.Right - work.Left) / 25;
+                var y = (work.Bottom - work.Top) / 25;
+                SetWindowPos(hwnd, 0, work.Left + x, work.Top + y,
+                    work.Right - work.Left - 2 * x, work.Bottom - work.Top - 2 * y, 0x14);
+            }
+            else if (!_expanded && _normalBounds.Right > _normalBounds.Left)
+            {
+                var b = _normalBounds;
+                SetWindowPos(hwnd, 0, b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top, 0x14);
+            }
+        }
+        if (!_expanded && Items.SelectedItem != null)
+        {
+            Items.Focus();
+            Items.ScrollIntoView(Items.SelectedItem);
+        }
     }
 
     private async void OnKey(object sender, KeyEventArgs e)
     {
         if (_busy) { e.Handled = true; return; }
+        if (ZoomScale.ScaleX > 1 && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            var step = Math.Max(40, Math.Min(ImageHost.ActualWidth, ImageHost.ActualHeight) / 5);
+            var delta = e.Key switch
+            {
+                Key.Left => new Vector(step, 0),
+                Key.Right => new Vector(-step, 0),
+                Key.Up => new Vector(0, step),
+                Key.Down => new Vector(0, -step),
+                _ => default
+            };
+            if (delta != default)
+            {
+                ClampPan(PanOffset.X + delta.X, PanOffset.Y + delta.Y);
+                e.Handled = true;
+                return;
+            }
+        }
+        if (PreviewImage.Source != null &&
+            (Keyboard.Modifiers & ~(ModifierKeys.Shift | ModifierKeys.Control)) == 0)
+        {
+            switch (e.Key)
+            {
+                case Key.Add: case Key.OemPlus: SetZoom(ZoomScale.ScaleX * 1.25); e.Handled = true; return;
+                case Key.Subtract: case Key.OemMinus: SetZoom(ZoomScale.ScaleX / 1.25); e.Handled = true; return;
+                case Key.D0: case Key.NumPad0: ResetZoom(); e.Handled = true; return;
+            }
+        }
         if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
@@ -114,23 +200,19 @@ public partial class Picker : Window
             case Key.Down: case Key.S: Move(1); break;
             case Key.Enter: if (!e.IsRepeat) await AcceptAsync(); break;
             case Key.Space:
-                if (!e.IsRepeat)
-                {
-                    if (PreviewPane.IsVisible) HidePreview();
-                    else ShowPreview();
-                }
+                if (!e.IsRepeat) ToggleExpanded();
                 break;
-            case Key.PageDown when PreviewPane.IsVisible: PreviewScroll.PageDown(); break;
-            case Key.PageUp when PreviewPane.IsVisible: PreviewScroll.PageUp(); break;
+            case Key.PageDown when _expanded: PreviewScroll.PageDown(); break;
+            case Key.PageUp when _expanded: PreviewScroll.PageUp(); break;
             case Key.Escape:
-                if (PreviewPane.IsVisible) HidePreview();
+                if (_expanded) ToggleExpanded();
                 else Close();
                 break;
             case Key.Home: Move(-Items.Items.Count); break;
             case Key.End: Move(Items.Items.Count); break;
-            case Key.PageDown: Move(_maxRows); break;
-            case Key.PageUp: Move(-_maxRows); break;
-            default: e.Handled = PreviewPane.IsVisible; break;
+            case Key.PageDown: Move(PageRows); break;
+            case Key.PageUp: Move(-PageRows); break;
+            default: e.Handled = _expanded; break;
         }
     }
 
@@ -180,6 +262,7 @@ public partial class Picker : Window
     private struct MonitorInfo { public int Size; public RectPx Screen, Work; public int Flags; }
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out RectPx bounds);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after,
         int x, int y, int width, int height, uint flags);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int val, int size);
@@ -198,9 +281,8 @@ public partial class Picker : Window
         SetWindowPos(hwnd, 0, work.Left, work.Top, 0, 0, moveOnly);
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         int width = work.Right - work.Left, height = work.Bottom - work.Top;
-        Width = Math.Min(Width, width / scale - 16);
-        _maxRows = Math.Clamp((int)((height / scale - 153) / 66), 2, 6);
-        Height = 129 + 66 * _maxRows;
+        Width = Math.Min(Math.Clamp(width / scale * 0.60, 1060, 1440), width / scale - 24);
+        Height = Math.Min(Math.Clamp(height / scale * 0.65, 600, 900), height / scale - 24);
         SetWindowPos(hwnd, 0, work.Left + (width - (int)(Width * scale)) / 2,
             work.Top + (height - (int)(Height * scale)) / 3, 0, 0, moveOnly);
     }
