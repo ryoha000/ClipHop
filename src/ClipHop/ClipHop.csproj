@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>../../assets/ClipHop.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App.WPF"
+                        Condition="'$(SelfContained)' == 'true'" RuntimeFrameworkVersion="10.0.16" />
+    <Resource Include="../../assets/ClipHop.png" Link="ClipHop.png" />
+    <InternalsVisibleTo Include="ClipHop.Tests" />
+  </ItemGroup>
+</Project>

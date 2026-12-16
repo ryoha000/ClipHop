@@ -1,0 +1,188 @@
+<Window x:Class="ClipHop.Picker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ClipHop" Width="690" Height="510" WindowStyle="None" ResizeMode="NoResize"
+    WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Background="#201F22"
+    Foreground="#FAF9FA" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+    UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+    InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="OnKey" Deactivated="OnDeactivated">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="KeyCap" TargetType="Border">
+            <Setter Property="Background" Value="#353438"/>
+            <Setter Property="BorderBrush" Value="#4A494F"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="MinWidth" Value="23"/>
+            <Setter Property="Height" Value="23"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+            <Setter Property="TextBlock.TextAlignment" Value="Center"/>
+            <Setter Property="TextElement.Foreground" Value="#ECECEF"/>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+            <Setter Property="Foreground" Value="#F5F4F6"/>
+            <Setter Property="Height" Value="66"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Margin="0,1">
+                            <Border x:Name="Row" Background="Transparent" CornerRadius="7"/>
+                            <Border x:Name="Accent" Width="3" Height="30" CornerRadius="2" HorizontalAlignment="Left"/>
+                            <ContentPresenter VerticalAlignment="Center" Margin="16,0,15,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#2D2C30"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#333C3C"/>
+                                <Setter TargetName="Accent" Property="Background" Value="#89EED2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="PanelRoot" Background="#201F22" BorderBrush="#454449" BorderThickness="1" CornerRadius="8">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="62"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="49"/>
+            </Grid.RowDefinitions>
+            <Border BorderBrush="#38373B" BorderThickness="0,0,0,1" MouseLeftButtonDown="DragHeader" Background="Transparent">
+                <DockPanel Margin="21,0,14,0">
+                    <Button DockPanel.Dock="Right" Click="Cancel" AutomationProperties.Name="閉じる" ToolTip="閉じる (Esc)"
+                            Focusable="False" Width="32" Height="32">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="Transparent" CornerRadius="5" x:Name="Box">
+                                    <Path Data="M0,0 L11,11 M11,0 L0,11" StrokeThickness="1.3" Stroke="#DDDCE1"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Box" Property="Background" Value="#454449"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="/ClipHop;component/ClipHop.png" Width="29" Height="29" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="ClipHop" FontWeight="SemiBold" FontSize="21" Margin="10,0,0,1"/>
+                        <Border Width="1" Height="17" Background="#514F56" Margin="16,0"/>
+                        <TextBlock Text="クリップボード履歴" Foreground="#D0CFD5" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="Count" Foreground="#90E3CC" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <ListBox x:Name="Items" Grid.Row="1" Margin="9,7" Padding="0" BorderThickness="0" Background="Transparent"
+                AutomationProperties.Name="クリップボード履歴" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel"
+                MouseDoubleClick="OnDoubleClick" SelectionMode="Single" IsTextSearchEnabled="False">
+                <ListBox.Resources>
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Width" Value="7"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ScrollBar">
+                                    <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Width="7">
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Background="#77767D" CornerRadius="2" Margin="3,1,0,1"/>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                    </Track>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.Resources>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="44"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border CornerRadius="6" Background="#403F45" Height="42" Width="42">
+                                <Grid>
+                                    <TextBlock Text="Aa" FontFamily="Segoe UI" FontSize="19" Foreground="#E2E2EA"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center" x:Name="TextIcon" Visibility="Collapsed"/>
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="14,0,18,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="16" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Detail}" Foreground="#B6B5BF" FontSize="12" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding Time}" VerticalAlignment="Center"
+                                Foreground="#C2C2CB" FontFamily="Consolas" FontSize="13"/>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                <Setter TargetName="TextIcon" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="Message" Grid.Row="1" Text="履歴を読み込んでいます…" TextWrapping="Wrap" Margin="20"
+                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#CECDD4"/>
+            <Grid x:Name="PreviewPane" Grid.Row="1" Background="#201F22" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="42"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="PreviewInfo" Foreground="#90E3CC" VerticalAlignment="Center" Margin="24,0"/>
+                <Image x:Name="PreviewImage" Grid.Row="1" Margin="24,0,24,18" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" Margin="24,0,12,18"
+                              VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <TextBlock x:Name="PreviewText" FontSize="16" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                </ScrollViewer>
+            </Grid>
+            <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#38373B">
+                <Grid Margin="21,0" TextElement.Foreground="#BFBEC8" TextElement.FontSize="12">
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                        </Style>
+                    </Grid.Resources>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="↑"/></Border>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="↓"/></Border>
+                        <TextBlock Text="/" Margin="4,0,7,0"/>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="W"/></Border>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="S"/></Border>
+                        <TextBlock Text="移動" Margin="5,0,0,0"/>
+                        <Border Style="{StaticResource KeyCap}" Margin="19,0,3,0"><TextBlock Text="Space"/></Border>
+                        <TextBlock x:Name="PreviewHint" Text="プレビュー" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="Esc"/></Border>
+                        <TextBlock Text="閉じる" Margin="5,0,19,0"/>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="Ctrl + C"/></Border>
+                        <TextBlock Text="コピー" Margin="5,0,19,0"/>
+                        <Border Style="{StaticResource KeyCap}" Background="#89EED2" BorderBrush="#89EED2">
+                            <TextBlock Text="Enter" FontWeight="SemiBold" Foreground="#163B33"/>
+                        </Border>
+                        <TextBlock Text="貼り付け" Foreground="#E8E8EA" Margin="5,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

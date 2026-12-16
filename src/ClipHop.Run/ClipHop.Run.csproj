@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PowerToysDir Condition="'$(PowerToysDir)' == ''">$(LOCALAPPDATA)\PowerToys</PowerToysDir>
+    <PowerToysDir Condition="!Exists('$(PowerToysDir)\Wox.Plugin.dll')">$(ProgramFiles)\PowerToys</PowerToysDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Wox.Plugin" HintPath="$(PowerToysDir)\Wox.Plugin.dll" Private="false" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/ClipHop.png" Link="ClipHop.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

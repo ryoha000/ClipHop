@@ -1,0 +1,13 @@
+{
+  "ID": "E79958A5301D410D95D568B0BCB4D51C",
+  "ActionKeyword": "v:",
+  "IsGlobal": false,
+  "Name": "ClipHop",
+  "Author": "ryoha000",
+  "Version": "1.0.0",
+  "Language": "csharp",
+  "Website": "https://github.com/ryoha000/ClipHop",
+  "ExecuteFileName": "ClipHop.Run.dll",
+  "IcoPathDark": "ClipHop.png",
+  "IcoPathLight": "ClipHop.png"
+}
