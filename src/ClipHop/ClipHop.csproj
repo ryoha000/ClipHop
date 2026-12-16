@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>../../assets/ClipHop.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <FrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App.WPF"
+    <Using Remove="System.Drawing;System.Windows.Forms" />
+    <FrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App;Microsoft.WindowsDesktop.App.WPF"
                         Condition="'$(SelfContained)' == 'true'" RuntimeFrameworkVersion="10.0.16" />
     <Resource Include="../../assets/ClipHop.png" Link="ClipHop.png" />
     <InternalsVisibleTo Include="ClipHop.Tests" />

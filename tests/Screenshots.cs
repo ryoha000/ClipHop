@@ -64,10 +64,10 @@ internal static class Screenshots
         if (single) return;
 
         picker.Move(-1);
-        // A mock Entry has no WinRT payload. Supply the full text for its detail pane.
-        picker.PreviewText.Text = Note;
+        picker.Search.Text = "レモンサイダー";
         Save("text.png");
 
+        picker.Search.Clear();
         picker.Move(1);
         picker.ToggleExpanded();
         picker.Width = 1440;

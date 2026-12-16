@@ -11,6 +11,21 @@ internal static class Program
     public static int Main(string[] args)
     {
         var app = new Application();
+        if (args is ["--clipboard"])
+        {
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            app.Startup += async (_, _) =>
+            {
+                try { await ClipboardChecks.Verify(); app.Shutdown(); }
+                catch (Exception e) { Console.Error.WriteLine(e); app.Shutdown(1); }
+            };
+            return app.Run();
+        }
+        if (args is ["--ocr"])
+        {
+            app.Startup += async (_, _) => { await HistoryChecks.CheckOcr(); app.Shutdown(); };
+            return app.Run();
+        }
         if (args is ["--screenshots", var directory])
         {
             Screenshots.Write(directory);
@@ -50,6 +65,7 @@ internal static class Program
             return app.Run();
         }
 
+        HistoryChecks.Run();
         var now = new DateTimeOffset(DateTime.Today.AddHours(14).AddMinutes(32).AddSeconds(8));
         var picker = new Picker(default, preview: true);
         picker.Present([], "Empty");

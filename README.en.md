@@ -10,7 +10,7 @@
 
 <p align="center">
   <strong>Find a previous copy and paste it right where you were typing.</strong><br>
-  Open PowerToys Run, type <kbd>v:</kbd> and press <kbd>Enter</kbd>. ClipHop reads your Windows clipboard history on demand.
+  Open PowerToys Run, type <kbd>v:</kbd> and press <kbd>Enter</kbd>. Search saved text, links and words in images.
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 ## Quick start
 
-1. Press <kbd>Win</kbd> + <kbd>V</kbd> and enable Windows clipboard history.
+1. Review [how history works](#privacy-and-limits). Starting in v1.2, ClipHop runs in the tray and records text and images locally after installation. Windows clipboard history is optional.
 2. [Download the ZIP](https://github.com/ryoha000/ClipHop/releases/latest/download/ClipHop-win-x64.zip) and extract it. Quit PowerToys and ClipHop, then run `Install.cmd`. The package includes the .NET runtime and installs for your account without administrator privileges.
 3. Start PowerToys, enable PowerToys Run and place your cursor where you want to paste. Open Run, type `v:` or `ClipHop` and press <kbd>Enter</kbd>.
 4. Select a clip and press <kbd>Enter</kbd> to paste it. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to copy it instead.
@@ -41,7 +41,7 @@ Tested on Windows 11 x64 with PowerToys Run 0.102.3290.0. The app interface is i
 <details>
 <summary>Use ClipHop without PowerToys</summary>
 
-Run this command in the extracted folder to install the app and its Start menu shortcut. It leaves any existing Run plugin in place.
+Run this command in the extracted folder to install the app, its Start menu shortcut and automatic startup. It leaves any existing Run plugin in place.
 
 ```powershell
 powershell.exe -NoProfile -File .\install.ps1 -AppOnly
@@ -60,8 +60,15 @@ PowerToys Run 0.102.3290 [lists hints in plugin load order](https://github.com/m
 
 ## Shortcuts
 
+Press `Ctrl + F` to search, including queries starting with W or S. Separate words with spaces to require every term. Search includes the full text, source application, image dimensions and available OCR text. A search with no matches never triggers a Windows history lookup.
+
 | Keys | Action |
 | --- | --- |
+| `Ctrl + F` or `/` | Focus search. Use the arrow keys and Enter while typing |
+| `Tab` | Switch between search and navigation |
+| `Ctrl + P` | Cycle through all items, text, images and links |
+| `Ctrl + Enter` | Copy the selected clip and close |
+| `Ctrl + Delete` | Delete a local entry when navigating the list |
 | `↑` / `↓` or `W` / `S` | Preview the previous or next clip |
 | `Home` / `End` | Jump to the first or last entry |
 | `Space` | Toggle the expanded preview |
@@ -71,14 +78,17 @@ PowerToys Run 0.102.3290 [lists hints in plugin load order](https://github.com/m
 | `Page Up` / `Page Down` | Page through the list or scroll expanded text |
 | `Enter` or double-click | Paste into the previous app |
 | `Ctrl` + `C` | Copy and close |
-| `Esc` | Return to the list or close ClipHop |
+| `Esc` | Clear search, return to the list or close the picker |
 
 ## Privacy and limits
 
-**ClipHop runs only when opened.** It reads the [Windows clipboard history API](https://learn.microsoft.com/uwp/api/windows.applicationmodel.datatransfer.clipboard.gethistoryitemsasync) without saving its own history or sending clips over the network. The Run plugin only launches the picker. Windows manages pinning and cross-device sync.
+**Right-click the tray icon** to pause recording, toggle Windows history fallback, clear local history or quit. You can still search local entries while paused.
 
-- [Windows retains up to 25 items, 4 MB each](https://support.microsoft.com/windows/apps/using-the-clipboard). Use `Win + V` to remove entries.
-- Text previews show up to 32,000 characters. Image previews are limited to 4,096 pixels on the longest side and 10 megapixels in total. Pasting uses the original entry.
+- Text, images, timestamps, source app names and OCR results are protected with current-user Windows DPAPI under `%LOCALAPPDATA%\ClipHop\History`. ClipHop does not transmit these records. Other programs running as the same user can decrypt them.
+- Retention is limited to 30 days, 500 entries, 512 MiB and 16,777,216 text characters in total. The newest copy of each duplicate is retained. Each entry can contain up to one million characters of plain text or a PNG up to 32 MiB and 25 megapixels. Text previews show the first 32,000 characters.
+- The picker reads [Windows clipboard history](https://learn.microsoft.com/uwp/api/windows.applicationmodel.datatransfer.clipboard.gethistoryitemsasync) only when local history is empty. It does not bulk-import old items. Clearing all local data disables the fallback. Windows history and sync remain separate.
+- [Windows OCR](https://learn.microsoft.com/uwp/api/windows.media.ocr.ocrengine) runs locally on newly recorded images when available. Results depend on installed languages and image quality.
+- ClipHop respects [Windows history exclusion flags](https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats) and skips several password managers. Other apps may copy secrets without marking them. Pause before copying sensitive data.
 - ClipHop puts the entry on the clipboard and checks the target window before sending `Ctrl + V`. For elevated apps or editors with custom paste commands, use `Ctrl + C` and paste manually.
 
 <details>
@@ -86,11 +96,15 @@ PowerToys Run 0.102.3290 [lists hints in plugin load order](https://github.com/m
 
 If Windows blocks the installer, verify the source and contents, check **Unblock** in the ZIP file properties if available, and extract it again. Quit both ClipHop and PowerToys before updating.
 
-To uninstall, quit both apps, remove the following directories and shortcut, then restart PowerToys. Your Windows clipboard history stays intact.
+The installer registers a task named `ClipHop - Clipboard History` for the signed-in user. It runs at logon and checks every minute. Windows skips the trigger while ClipHop is running. Quitting from the tray stops recording until the next sign-in or manual launch. If registration fails, the installer uses a Startup shortcut with no crash recovery.
+
+To uninstall, remove the task in Task Scheduler, quit both apps, remove the following folders and shortcuts, then restart PowerToys. Your Windows clipboard history stays intact.
 
 - `%LOCALAPPDATA%\Programs\ClipHop`
 - `%LOCALAPPDATA%\Microsoft\PowerToys\PowerToys Run\Plugins\ClipHop`
 - `%APPDATA%\Microsoft\Windows\Start Menu\Programs\ClipHop.lnk`
+- `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\ClipHop.lnk` if present
+- `%LOCALAPPDATA%\ClipHop` only if you want to delete saved history and settings
 
 </details>
 
@@ -113,6 +127,8 @@ dotnet run --project src/ClipHop
 # Run the sample-data tests
 dotnet run --project tests
 dotnet run --project tests -- --window
+dotnet run --project tests -- --clipboard
+dotnet run --project tests -- --ocr
 
 # Generate the three screenshots with sample data only
 dotnet run --project tests -- --screenshots docs

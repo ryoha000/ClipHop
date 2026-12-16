@@ -12,6 +12,13 @@ namespace ClipHop;
 internal record Entry(string Title, string Detail, DateTimeOffset Timestamp,
     ImageSource? Thumbnail = null, ClipboardHistoryItem? Item = null)
 {
+    public string? FullText { get; init; }
+    public StoredClip? Local { get; init; }
+    public string Source => Local?.Source ?? (Item != null ? "Win + V" : "");
+    public bool IsImage => Thumbnail != null || Local?.Image == true;
+    public bool IsLink => FullText is { Length: < 4096 } text &&
+        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
+
     public string Time => Timestamp.LocalDateTime.ToString(
         Timestamp.LocalDateTime.Date == DateTime.Today ? "HH:mm:ss" : "M/d  HH:mm:ss",
         CultureInfo.InvariantCulture);
@@ -25,12 +32,19 @@ internal record Entry(string Title, string Detail, DateTimeOffset Timestamp,
         var title = string.Join(" ", prefix.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (title.Length == 0) title = "（空白・改行）";
         if (text.Length > prefix.Length) title += "…";
-        return new(title, $"テキスト  ·  {text.Length:N0} 文字", time);
+        return new(title, $"テキスト  ·  {text.Length:N0} 文字", time) { FullText = text };
     }
 }
 
 internal static class History
 {
+    internal static Task<(List<Entry> Entries, string Message)> ResolveAsync(List<Entry> local,
+        bool fallback, Func<Task<(List<Entry>, string)>> windows)
+    {
+        if (local.Count != 0) return Task.FromResult((local, ""));
+        return fallback ? windows() : Task.FromResult((local, "ClipHop の履歴は空です"));
+    }
+
     public static async Task<(List<Entry> Entries, string Message)> ReadAsync()
     {
         var result = await Clipboard.GetHistoryItemsAsync();

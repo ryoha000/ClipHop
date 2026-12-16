@@ -8,6 +8,8 @@ try {
     if ($LASTEXITCODE) { throw 'Build failed.' }
     dotnet run --project tests -c Release --no-build
     if ($LASTEXITCODE) { throw 'Tests failed.' }
+    dotnet run --project tests -c Release --no-build -- --clipboard
+    if ($LASTEXITCODE) { throw 'Clipboard checks failed.' }
 
     $dest = Join-Path $PSScriptRoot 'out\ClipHop-win-x64'
     # Package from a fresh directory so files left by a previous build cannot enter the ZIP.

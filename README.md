@@ -10,7 +10,7 @@
 
 <p align="center">
   <strong>さっきの画像も、長いメモも。Enter で元のアプリに貼り付け。</strong><br>
-  PowerToys Run に <kbd>v:</kbd> と入力して <kbd>Enter</kbd>。Windows の履歴からテキストや画像を呼び出せます。
+  PowerToys Run に <kbd>v:</kbd> と入力して <kbd>Enter</kbd>。テキスト、リンク、画像の中の文字を検索できます。
 </p>
 
 <p align="center">
@@ -24,14 +24,14 @@
 
 ## キーボードだけで、見つけて貼り付け
 
-| **長いメモを読む** | **画像の細部を確認する** |
+| **本文の中から検索** | **画像の細部を確認する** |
 | :--- | :--- |
 | [![改行を保った撮影メモのプレビュー](docs/text.png)](docs/text.png) | [![列車の画像を拡大して細部を確認](docs/zoom.png)](docs/zoom.png) |
-| <kbd>↑</kbd> <kbd>↓</kbd> または <kbd>W</kbd> <kbd>S</kbd> で移動すると、右側にメモの続きが表示されます。 | <kbd>Space</kbd> で画面を広げ、ホイールでズーム。拡大したまま前後の画像に移れます。 |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> で検索。末尾の「レモンサイダー」でもメモが見つかります。 | <kbd>Space</kbd> で画面を広げ、ホイールでズーム。拡大したまま前後の画像に移れます。 |
 
 ## はじめに
 
-1. **履歴をオンにする**　<kbd>Win</kbd> + <kbd>V</kbd> を押し、Windows のクリップボード履歴を有効にします。
+1. **保存の仕組みを確認する**　v1.2 からはインストール後に常駐し、コピーしたテキストと画像をこのPCに保存します。Windows の履歴は任意です。[履歴とプライバシー](#履歴とプライバシー)もご確認ください。
 2. **インストールする**　[配布用 ZIP](https://github.com/ryoha000/ClipHop/releases/latest/download/ClipHop-win-x64.zip) を展開し、PowerToys と ClipHop を終了してから `Install.cmd` を実行します。管理者権限は不要で、.NET ランタイムも同梱しています。
 3. **呼び出す**　PowerToys を起動し、貼り付けたい場所にカーソルを置いて PowerToys Run を開きます。`v:` または `ClipHop` を入力して <kbd>Enter</kbd> を押します。
 4. **貼り付ける**　履歴を選んで <kbd>Enter</kbd> を押すと元のアプリに貼り付けます。コピーだけなら <kbd>Ctrl</kbd> + <kbd>C</kbd> を使えます。
@@ -41,7 +41,7 @@
 <details>
 <summary>PowerToys を使わずに起動する</summary>
 
-展開したフォルダーで次のコマンドを実行すると、アプリとスタートメニューのショートカットだけをインストールできます。既存のプラグインは変更しません。
+展開したフォルダーで次のコマンドを実行すると、アプリとショートカットをインストールして自動起動を設定します。既存のプラグインは変更しません。
 
 ```powershell
 powershell.exe -NoProfile -File .\install.ps1 -AppOnly
@@ -60,8 +60,15 @@ PowerToys Run 0.102.3290 の[空欄時の一覧](https://github.com/microsoft/Po
 
 ## ショートカット
 
+日本語や W・S から始まる語は `Ctrl + F` で検索欄に移って入力します。空白で区切るとすべての語が含まれる項目を検索します。アプリ名や画像サイズも検索対象です。検索結果が0件でも Windows の履歴には切り替わりません。
+
 | キー | 操作 |
 | --- | --- |
+| `Ctrl + F` または `/` | 検索欄に移動。検索中も ↑ / ↓ と Enter で選択・貼り付け |
+| `Tab` | 検索欄と一覧を行き来 |
+| `Ctrl + P` | すべて → テキスト → 画像 → リンク |
+| `Ctrl + Enter` | 選んだ項目をコピーして閉じる |
+| `Ctrl + Delete` | 一覧で選んだローカル履歴を1件削除 |
 | `↑` / `↓` または `W` / `S` | 前後の履歴をプレビュー |
 | `Home` / `End` | 先頭または末尾へ移動 |
 | `Space` | 一覧と拡大表示を切り替え |
@@ -71,14 +78,17 @@ PowerToys Run 0.102.3290 の[空欄時の一覧](https://github.com/microsoft/Po
 | `Page Up` / `Page Down` | 一覧をページ移動、拡大表示中は長文をスクロール |
 | `Enter` またはダブルクリック | 元のアプリに貼り付け |
 | `Ctrl` + `C` | コピーして閉じる |
-| `Esc` | 拡大表示から一覧へ戻る、または一覧を閉じる |
+| `Esc` | 検索の解除、拡大表示から一覧に戻る、または一覧を閉じる |
 
 ## 履歴とプライバシー
 
-**ClipHop は常駐しません。** 起動時に [Windows の履歴 API](https://learn.microsoft.com/uwp/api/windows.applicationmodel.datatransfer.clipboard.gethistoryitemsasync) から読み取り、履歴を独自に保存したり外部へ送信したりしません。Run プラグインは起動だけを担当します。デバイス間の同期やピン留めは Windows の設定に従います。
+**トレイのアイコンを右クリック**すると、一時停止、Windows 履歴の利用切り替え、全件削除、終了ができます。停止中も保存済みのローカル履歴は検索できます。
 
-- **保持件数**　[Windows の上限](https://support.microsoft.com/windows/apps/using-the-clipboard)は25件、1件あたり4 MBです。履歴は `Win + V` で削除できます。
-- **プレビュー**　テキストは先頭32,000文字、画像は長辺4,096ピクセルかつ1,000万画素まで表示します。貼り付けには元の履歴項目を使います。
+- **ローカル保存**　テキスト、画像、コピー元アプリ名、時刻、画像の認識結果を Windows DPAPI でユーザーごとに暗号化して `%LOCALAPPDATA%\ClipHop\History` に保存します。ClipHop は外部に送信しません。同じユーザーで動く他のプログラムからの保護にはなりません。
+- **保存上限**　30日、500件、512 MiB、本文合計約1,677万文字のいずれかに達すると古い項目から整理します。同一内容は最新の1件を保持。1件あたりテキスト100万文字、PNG 32 MiB・2,500万画素までが対象です。テキストは書式なしで保存し、プレビューは先頭32,000文字まで表示します。
+- **Windows の履歴**　ローカル履歴が空のときだけ [Win + V の履歴](https://learn.microsoft.com/uwp/api/windows.applicationmodel.datatransfer.clipboard.gethistoryitemsasync) を参照します。過去の項目を一括で取り込むことはありません。ClipHop の全件削除時には自動参照もオフになります。Windows の履歴の削除・同期は別管理です。
+- **画像検索**　[Windows OCR](https://learn.microsoft.com/uwp/api/windows.media.ocr.ocrengine) が利用できる場合、記録した画像を端末内で文字認識します。言語パックや画質によって認識できない場合があります。
+- **機密情報**　[Windows の履歴除外指定](https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats)と一部のパスワード管理アプリを除外します。指定のないパスワードや認証コードも記録され得ます。必要に応じてコピー前に一時停止してください。
 - **貼り付け先**　選択した項目をクリップボードに設定し、元のウィンドウを確認して `Ctrl + V` を送ります。管理者権限で動作するアプリや独自の貼り付け操作を使うアプリでは、`Ctrl + C` でコピーしてから手動で貼り付けてください。
 
 <details>
@@ -86,11 +96,15 @@ PowerToys Run 0.102.3290 の[空欄時の一覧](https://github.com/microsoft/Po
 
 ZIP のプロパティに「許可する」が表示される場合は、入手元と内容を確認してからチェックを入れ、再度展開してください。更新時は ClipHop と PowerToys の両方を終了してください。
 
-アンインストールするには両方を終了し、以下のフォルダーとショートカットを削除して PowerToys を起動します。Windows の履歴は残ります。
+インストーラーはタスクスケジューラに `ClipHop - Clipboard History` を登録します。ログイン時と毎分に起動を試み、実行中は重複起動しません。トレイから終了すると次回ログインまたは手動起動まで記録を再開しません。タスク登録が許可されない環境ではスタートアップショートカットによるログイン起動のみになります。
+
+アンインストール時はタスクスケジューラで上記タスクを削除し、両方のアプリを終了します。以下のフォルダーとショートカットを削除し、PowerToys を起動してください。Windows の履歴は残ります。
 
 - `%LOCALAPPDATA%\Programs\ClipHop`
 - `%LOCALAPPDATA%\Microsoft\PowerToys\PowerToys Run\Plugins\ClipHop`
 - `%APPDATA%\Microsoft\Windows\Start Menu\Programs\ClipHop.lnk`
+- `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\ClipHop.lnk`（存在する場合）
+- `%LOCALAPPDATA%\ClipHop`（保存した履歴と設定も消す場合のみ）
 
 </details>
 
@@ -113,6 +127,8 @@ dotnet run --project src/ClipHop
 # サンプルデータで表示と選択をテスト
 dotnet run --project tests
 dotnet run --project tests -- --window
+dotnet run --project tests -- --clipboard
+dotnet run --project tests -- --ocr
 
 # このページの3画面をサンプルデータだけで再生成
 dotnet run --project tests -- --screenshots docs

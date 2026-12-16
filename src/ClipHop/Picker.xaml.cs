@@ -10,15 +10,20 @@ namespace ClipHop;
 public partial class Picker : Window
 {
     private readonly PasteTarget _target;
+    private readonly ClipStore? _store;
     private bool _busy;
     private bool _active;
     private int PageRows => Math.Max(1, (int)((ActualHeight - 131) / 74));
 
-    internal Picker(PasteTarget target, bool preview = false)
+    internal Picker(PasteTarget target, bool preview = false, ClipStore? store = null,
+        Task? loaded = null, bool fallback = true, bool paused = false)
     {
         _target = target;
+        _store = store;
         InitializeComponent();
+        if (paused) Placeholder.Text = "履歴を検索（記録停止中）";
         if (preview) return;
+        Closed += (_, _) => ++_selection;
         SourceInitialized += (_, _) => Place();
         Loaded += async (_, _) =>
         {
@@ -27,7 +32,11 @@ public partial class Picker : Window
             _active = true;
             try
             {
-                var (entries, message) = await History.ReadAsync();
+                if (loaded != null) await loaded;
+                var (entries, message) = await History.ResolveAsync(store?.Snapshot() ?? [], fallback, History.ReadAsync);
+                if ((entries.Count == 0 || entries[0].Item != null) && store?.Snapshot() is { Count: > 0 } fresh)
+                    entries = fresh;
+                if (entries.Count > 0 && entries[0].Item != null) Placeholder.Text = "Win + V の履歴を検索";
                 if (IsVisible) Present(entries, message);
             }
             catch (Exception)
@@ -40,11 +49,10 @@ public partial class Picker : Window
     internal void Present(List<Entry> entries, string message)
     {
         if (_expanded) ToggleExpanded();
-        Items.ItemsSource = entries;
-        Count.Text = entries.Count == 0 ? "" : $"{entries.Count} 件";
-        Message.Text = message;
-        if (entries.Count > 0) Items.SelectedIndex = 0;
-        else PreviewPane.Visibility = Visibility.Collapsed;
+        _all = entries;
+        _empty = message;
+        _ready = true;
+        Filter();
     }
 
     internal void Move(int offset)
@@ -67,20 +75,30 @@ public partial class Picker : Window
     private async Task LoadPreviewAsync(Entry entry, int selection)
     {
         PreviewPane.Visibility = Visibility.Visible;
-        PreviewInfo.Text = $"{Items.SelectedIndex + 1} / {Items.Items.Count}　  {entry.Detail}　  {entry.Time}";
+        PreviewInfo.Text = $"{Items.SelectedIndex + 1} / {Items.Items.Count}　  {entry.Detail}　  {entry.Time}　  {entry.Source}";
         PreviewScroll.ScrollToTop();
         PreviewText.Text = "";
         PreviewImage.Source = entry.Thumbnail;
         ResetZoom();
         ShowImage(entry.Thumbnail != null);
-        if (entry.Item == null)
-        {
-            if (entry.Thumbnail == null) PreviewText.Text = entry.Title;
-            return;
-        }
-
         try
         {
+            if (entry.Item == null)
+            {
+                if (entry.Local is { Image: true } local && _store != null)
+                {
+                    await Task.Delay(45);
+                    if (selection != _selection) return;
+                    var image = await Task.Run(() => ClipStore.Resize(ClipStore.Decode(_store.ReadImage(local.Id)), 4096));
+                    if (selection == _selection) PreviewImage.Source = image;
+                }
+                else if (!entry.IsImage)
+                {
+                    var text = entry.FullText ?? entry.Title;
+                    PreviewText.Text = text.Length <= 32000 ? text : text[..32000] + "\n…（プレビューはここまで）";
+                }
+                return;
+            }
             var data = entry.Item.Content;
             if (data.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Bitmap))
             {
@@ -158,6 +176,16 @@ public partial class Picker : Window
     private async void OnKey(object sender, KeyEventArgs e)
     {
         if (_busy) { e.Handled = true; return; }
+        if (e.Key == Key.ImeProcessed) return;
+        if (SearchKey(e)) { e.Handled = true; return; }
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            await AcceptAsync(copyOnly: true);
+            return;
+        }
+        if (Search.IsKeyboardFocused && e.Key is not (Key.Up or Key.Down or Key.Enter or Key.Escape)
+            && !(e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && Search.SelectionLength == 0)) return;
         if (ZoomScale.ScaleX > 1 && Keyboard.Modifiers == ModifierKeys.Control)
         {
             var step = Math.Max(40, Math.Min(ImageHost.ActualWidth, ImageHost.ActualHeight) / 5);
@@ -227,7 +255,18 @@ public partial class Picker : Window
     {
         if (_busy || Items.SelectedItem is not Entry entry || !IsActive) return;
         _busy = true;
-        if (!History.Select(entry))
+        bool selected;
+        try
+        {
+            if (entry.Local is { } local && _store != null)
+            {
+                var png = local.Image ? await Task.Run(() => _store.ReadImage(local.Id)) : null;
+                selected = IsActive && ClipboardMonitor.Restore(local, png);
+            }
+            else selected = History.Select(entry);
+        }
+        catch (Exception) { selected = false; }
+        if (!selected)
         {
             Present([], "この項目をコピーできませんでした。履歴を開き直してください");
             _busy = false;
@@ -246,9 +285,17 @@ public partial class Picker : Window
     }
 
     private void Cancel(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // Destroying an active HWND sends WM_ACTIVATE while WPF is already closing it.
+        _active = false;
+        base.OnClosing(e);
+    }
+
     private void OnDeactivated(object? sender, EventArgs e)
     {
-        if (_active && !_busy) Close();
+        if (_active && !_busy && IsVisible) Close();
     }
 
     private void DragHeader(object sender, MouseButtonEventArgs e)
