@@ -178,7 +178,9 @@ internal sealed class ClipStore(string folder)
     {
         using var output = new MemoryStream();
         var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(image));
+        // BitmapFrame.Create(image) also reads metadata from the original
+        // decoder. That decoder belongs to the clipboard STA even after Freeze().
+        encoder.Frames.Add(BitmapFrame.Create(image, null, null, null));
         encoder.Save(output);
         return output.ToArray();
     }

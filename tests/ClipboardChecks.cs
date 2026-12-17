@@ -74,6 +74,27 @@ internal static class ClipboardChecks
             live.Close();
             await monitor.ClearAsync();
             if (store.Snapshot().Count != 0) throw new InvalidOperationException("Clear failed");
+
+            // Win+Shift+S offers a PNG along with a bitmap. The PNG is decoded
+            // on this STA, then encoded on a worker that cannot access its decoder.
+            var screenshot = new DataObject();
+            screenshot.SetImage(image.GetImage()!);
+            var sample = Enumerable.Range(0, 321 * 201)
+                .SelectMany(i => new byte[] { (byte)i, 90, 120, 255 }).ToArray();
+            var source = BitmapSource.Create(321, 201, 96, 96, PixelFormats.Bgra32, null, sample, 321 * 4);
+            screenshot.SetData("PNG", new MemoryStream(ClipStore.Encode(source)), false);
+            screenshot.SetData("CanIncludeInClipboardHistory", new MemoryStream(BitConverter.GetBytes(1)), false);
+            screenshot.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]), false);
+            await Copy(screenshot, 1, "SnippingTool");
+            store.Load();
+            var saved = store.Snapshot().Single().Local!;
+            if (saved.Width != 321 || saved.Height != 201 || saved.Source != "SnippingTool")
+                throw new InvalidOperationException("Snipping Tool PNG was not saved");
+            var restored = ClipStore.Decode(store.ReadImage(saved.Id));
+            var actual = new byte[sample.Length];
+            restored.CopyPixels(actual, 321 * 4, 0);
+            if (!actual.SequenceEqual(sample)) throw new InvalidOperationException("Screenshot pixels changed");
+            await monitor.ClearAsync();
             Console.WriteLine("Clipboard data checks passed.");
         }
         finally { Directory.Delete(folder, recursive: true); }
