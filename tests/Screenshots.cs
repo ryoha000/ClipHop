@@ -75,5 +75,29 @@ internal static class Screenshots
         Layout();
         picker.SetZoom(1.95, new Point(picker.ImageHost.ActualWidth * 0.16, picker.ImageHost.ActualHeight * 0.44));
         Save("zoom.png");
+
+        picker.EditAsync().GetAwaiter().GetResult();
+        picker.Width = 1120;
+        picker.Height = 756;
+        ((System.Windows.Controls.RadioButton)picker.Editor.Palette.Children[4]).IsChecked = true;
+        ((System.Windows.Controls.RadioButton)picker.Editor.Weights.Children[2]).IsChecked = true;
+        var pen = picker.Editor.Sheet;
+        void Stroke(params Point[] points)
+        {
+            pen.Begin(points[0]);
+            foreach (var pt in points[1..^1]) pen.Update(pt);
+            pen.Finish(points[^1]);
+        }
+        var loop = Enumerable.Range(0, 90).Select(i =>
+        {
+            var t = 3.82 + i * .075;
+            return new Point(483 + 340 * Math.Cos(t) + i * .1,
+                376 + 136 * Math.Sin(t) + 24 * Math.Cos(t) - .18 * i);
+        }).ToArray();
+        Stroke(loop);
+        Stroke(new(1096, 99), new(1058, 101), new(992, 115), new(931, 138),
+            new(883, 166), new(842, 200), new(800, 249), new(776, 291));
+        Stroke(new(765, 209), new(769, 245), new(775, 293), new(821, 272), new(862, 254));
+        Save("markup.png");
     }
 }

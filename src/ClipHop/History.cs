@@ -88,13 +88,19 @@ internal static class History
             ? "表示できるテキストや画像がありません" : "テキストや画像をコピーすると、ここに表示されます");
     }
 
-    public static async Task<Entry> ImageAsync(ClipboardHistoryItem item, int maxPixels)
+    public static async Task<Entry> ImageAsync(ClipboardHistoryItem item, int? maxPixels)
     {
         var data = item.Content;
         using var stream = await (await data.GetBitmapAsync()).OpenReadAsync();
         var decoder = await BitmapDecoder.CreateAsync(stream);
-        var scale = Math.Min(1.0, (double)maxPixels / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
-        scale = Math.Min(scale, Math.Sqrt(10_000_000d / decoder.PixelWidth / decoder.PixelHeight));
+        double scale = 1;
+        if (maxPixels is int limit)
+        {
+            scale = Math.Min(1.0, (double)limit / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
+            scale = Math.Min(scale, Math.Sqrt(10_000_000d / decoder.PixelWidth / decoder.PixelHeight));
+        }
+        else if ((ulong)decoder.PixelWidth * decoder.PixelHeight > 25_000_000)
+            throw new NotSupportedException("画像が大きすぎます");
         var transform = new BitmapTransform
         {
             ScaledWidth = Math.Max(1, (uint)(decoder.PixelWidth * scale)),

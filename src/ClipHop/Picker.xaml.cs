@@ -21,6 +21,8 @@ public partial class Picker : Window
         _target = target;
         _store = store;
         InitializeComponent();
+        Editor.Back += BackToList;
+        Editor.Accept += ExportMarkup;
         if (paused) Placeholder.Text = "履歴を検索（記録停止中）";
         if (preview) return;
         Closed += (_, _) => ++_selection;
@@ -129,6 +131,7 @@ public partial class Picker : Window
     {
         PreviewScroll.Visibility = image ? Visibility.Collapsed : Visibility.Visible;
         ImageHost.Visibility = image ? Visibility.Visible : Visibility.Collapsed;
+        EditButton.Visibility = ImageHost.Visibility;
         ZoomKeys.Visibility = image && Width >= 850 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -176,6 +179,7 @@ public partial class Picker : Window
     private async void OnKey(object sender, KeyEventArgs e)
     {
         if (_busy) { e.Handled = true; return; }
+        if (Editing) { Editor.HandleKey(e); return; }
         if (e.Key == Key.ImeProcessed) return;
         if (SearchKey(e)) { e.Handled = true; return; }
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
@@ -227,6 +231,9 @@ public partial class Picker : Window
             case Key.Up: case Key.W: Move(-1); break;
             case Key.Down: case Key.S: Move(1); break;
             case Key.Enter: if (!e.IsRepeat) await AcceptAsync(); break;
+            case Key.E when Items.SelectedItem is Entry { IsImage: true }:
+                if (!e.IsRepeat) await EditAsync();
+                break;
             case Key.Space:
                 if (!e.IsRepeat) ToggleExpanded();
                 break;
@@ -272,6 +279,11 @@ public partial class Picker : Window
             _busy = false;
             return;
         }
+        await FinishAsync(copyOnly);
+    }
+
+    private async Task FinishAsync(bool copyOnly)
+    {
         if (IsActive)
         {
             if (copyOnly) _target.Restore();
@@ -295,7 +307,7 @@ public partial class Picker : Window
 
     private void OnDeactivated(object? sender, EventArgs e)
     {
-        if (_active && !_busy && IsVisible) Close();
+        if (_active && !_busy && IsVisible && !(Editing && Editor.Sheet.CanUndo)) Close();
     }
 
     private void DragHeader(object sender, MouseButtonEventArgs e)

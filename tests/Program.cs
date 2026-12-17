@@ -66,6 +66,7 @@ internal static class Program
         }
 
         HistoryChecks.Run();
+        MarkupChecks.Run();
         var now = new DateTimeOffset(DateTime.Today.AddHours(14).AddMinutes(32).AddSeconds(8));
         var picker = new Picker(default, preview: true);
         picker.Present([], "Empty");
@@ -140,6 +141,21 @@ internal static class Program
             Press(Key.W);
             Press(Key.Escape);
             Check(Math.Abs(picker.ActualWidth - initial) < 2 && picker.Items.SelectedIndex == 1, "Restore original bounds");
+            var sample = MarkupChecks.Sample();
+            picker.Present([new("画像", "240 × 120 px", now, sample)], "");
+            Press(Key.E);
+            Check(picker.Editing && picker.Editor.Sheet.Tool == MarkTool.Pen, "Edit starts with pen");
+            var sheet = picker.Editor.Sheet;
+            var center = sheet.TranslatePoint(new Point(120, 60), picker);
+            Check(picker.InputHitTest(center) == sheet && (center - new Point(picker.ActualWidth / 2,
+                picker.ActualHeight / 2)).Length < 5, "Scaled drawing surface receives pointer input");
+            Press(Key.D2);
+            Check(picker.Editor.Sheet.Tool == MarkTool.Arrow, "Switch to arrow");
+            Press(Key.D1);
+            Check(picker.Editor.Sheet.Tool == MarkTool.Pen, "Switch to pen");
+            Press(Key.Escape);
+            Check(!picker.Editing && picker.PreviewImage.Source == sample && picker.ListColumn.Width.Value > 0,
+                "Esc returns to unchanged image");
             picker.Close();
         }
 

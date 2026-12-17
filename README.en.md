@@ -29,6 +29,16 @@
 | [![A multiline note with its original line breaks](docs/text.png)](docs/text.png) | [![A close-up of the train in the expanded preview](docs/zoom.png)](docs/zoom.png) |
 | Use <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd> to read each entry as you move through the list. | Press <kbd>Space</kbd> for a larger view. Zoom with the wheel or move straight to the next image. |
 
+## Draw on a screenshot and paste it
+
+Select an image and press <kbd>E</kbd>. The editor opens with the pen selected. Circle a detail and press <kbd>Enter</kbd> to paste the annotated image into your previous app.
+
+[![The ClipHop pen tool with a circle and an arrow drawn around a train](docs/markup.png)](docs/markup.png)
+
+- Press <kbd>1</kbd> for the pen, <kbd>2</kbd> for an arrow, <kbd>3</kbd> for a rectangle or <kbd>4</kbd> for an ellipse. Choose from six colors and three stroke widths. ClipHop remembers both until you quit.
+- Undo with <kbd>Ctrl + Z</kbd>, redo with <kbd>Ctrl + Y</kbd> or discard your edits with <kbd>Esc</kbd>.
+- Press <kbd>Ctrl + C</kbd> to copy at the original pixel dimensions. ClipHop keeps the original in history and does not save the edited copy there. The editor supports images up to 25 megapixels.
+
 ## Quick start
 
 1. Review [how history works](#privacy-and-limits). Starting in v1.2, ClipHop runs in the tray and records text and images locally after installation. Windows clipboard history is optional.
@@ -60,12 +70,13 @@ PowerToys Run 0.102.3290 [lists hints in plugin load order](https://github.com/m
 
 ## Shortcuts
 
-Press `Ctrl + F` to search, including queries starting with W or S. Separate words with spaces to require every term. Search includes the full text, source application, image dimensions and available OCR text. A search with no matches never triggers a Windows history lookup.
+Press `Ctrl + F` to search, including queries starting with W, S or E. Separate words with spaces to require every term. Search includes the full text, source application, image dimensions and available OCR text. A search with no matches never triggers a Windows history lookup.
 
 | Keys | Action |
 | --- | --- |
 | `Ctrl + F` or `/` | Focus search. Use the arrow keys and Enter while typing |
 | `Tab` | Switch between search and navigation |
+| `E` | Open the pen tool from the list or expanded image preview |
 | `Ctrl + P` | Cycle through all items, text, images and links |
 | `Ctrl + Enter` | Copy the selected clip and close |
 | `Ctrl + Delete` | Delete a local entry when navigating the list |
@@ -130,7 +141,7 @@ dotnet run --project tests -- --window
 dotnet run --project tests -- --clipboard
 dotnet run --project tests -- --ocr
 
-# Generate the three screenshots with sample data only
+# Generate the four screenshots with sample data only
 dotnet run --project tests -- --screenshots docs
 
 # Optional test using Windows history. Clipboard contents stay out of the output.

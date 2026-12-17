@@ -56,6 +56,13 @@ internal static class ClipboardChecks
             if (picker.PreviewImage.Source is not BitmapSource { PixelWidth: 4 } ||
                 ReferenceEquals(list[0].Thumbnail, picker.PreviewImage.Source))
                 throw new InvalidOperationException("Local image preview");
+            await picker.EditAsync();
+            if (!picker.Editing || picker.Editor.Sheet.Width != 4) throw new Exception("Edit local original");
+            picker.Editor.Sheet.Begin(new Point(2, 2));
+            picker.Editor.Sheet.Finish(new Point(2, 2));
+            picker.BackToList();
+            if (picker.Editing || !store.Snapshot().SequenceEqual(list) || picker.Editor.Sheet.CanUndo)
+                throw new Exception("Discard local edits");
             picker.Search.Text = "記録";
             if (picker.PreviewText.Text != text.GetText()) throw new InvalidOperationException("Search and preview");
             // Also exercise the production Loaded/Deactivated hooks without

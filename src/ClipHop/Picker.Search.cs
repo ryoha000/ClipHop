@@ -15,6 +15,7 @@ public partial class Picker
 
     internal void RefreshLocal()
     {
+        if (Editing) { _refreshAfterEdit = true; return; }
         if (!_ready || _busy || _store == null || !IsVisible) return;
         var updated = _store.Snapshot();
         if (updated.Count == 0) return;
@@ -93,7 +94,7 @@ public partial class Picker
 
     private void TypeToSearch(object sender, TextCompositionEventArgs e)
     {
-        if (Search.IsKeyboardFocused || _busy || e.Text.Length == 0 || char.IsControl(e.Text[0])) return;
+        if (Editing || Search.IsKeyboardFocused || _busy || e.Text.Length == 0 || char.IsControl(e.Text[0])) return;
         e.Handled = true;
         Search.Focus();
         Search.Text += e.Text;

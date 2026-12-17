@@ -203,18 +203,27 @@ internal sealed class ClipboardMonitor : IDisposable
         finally { CloseClipboard(); }
     }
 
-    internal static DataObject Prepare(StoredClip clip, byte[]? png)
+    private static DataObject NewOutput()
     {
         var data = new DataObject();
-        if (png != null)
-        {
-            data.SetImage(ClipStore.Decode(png));
-            data.SetData("PNG", new MemoryStream(png), false);
-        }
-        else if (clip.Text != null) data.SetText(clip.Text);
-        else throw new InvalidDataException();
         data.SetData(OwnFormat, new MemoryStream([1]), false);
         data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]), false);
+        return data;
+    }
+
+    internal static DataObject PrepareImage(BitmapSource image, byte[] png)
+    {
+        var data = NewOutput();
+        data.SetImage(image);
+        data.SetData("PNG", new MemoryStream(png), false);
+        return data;
+    }
+
+    internal static DataObject Prepare(StoredClip clip, byte[]? png)
+    {
+        if (png != null) return PrepareImage(ClipStore.Decode(png), png);
+        var data = NewOutput();
+        data.SetText(clip.Text ?? throw new InvalidDataException());
         return data;
     }
 
